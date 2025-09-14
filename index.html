@@ -1,0 +1,171 @@
+import React, { useState } from "react";
+import { MapContainer, TileLayer, Marker, Popup, CircleMarker } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+
+const accidentData = [
+  { name: "Mar de Bering", coords: [60, -170] },
+  { name: "Mar del Japón", coords: [40, 135] },
+  { name: "Mar Amarillo", coords: [35, 123] },
+  { name: "Mar Arábigo", coords: [15, 65] },
+  { name: "Mar Rojo", coords: [20, 38] },
+  { name: "Mar Caspio", coords: [42, 51] },
+  { name: "Himalaya", coords: [28, 86] },
+  { name: "Monte Everest", coords: [27.9881, 86.925] },
+  { name: "Río Ganges", coords: [25, 83] },
+  { name: "Río Yangtsé", coords: [30, 112] },
+  { name: "Lago Baikal", coords: [53, 108] },
+  { name: "Cordillera de los Andes", coords: [-20, -70] },
+  { name: "Montañas Rocosas", coords: [45, -110] },
+  { name: "Monte Aconcagua", coords: [-32.65, -70.01] },
+  { name: "Río Amazonas", coords: [-3, -60] },
+  { name: "Río Misisipi", coords: [35, -90] },
+  { name: "Lago Titicaca", coords: [-15.9, -69.3] },
+  { name: "Mar Caribe", coords: [15, -75] },
+  { name: "Montes Atlas", coords: [31, -6] },
+  { name: "Monte Kilimanjaro", coords: [-3.0674, 37.3556] },
+  { name: "Río Nilo", coords: [15, 32] },
+  { name: "Río Congo", coords: [-2, 23] },
+  { name: "Río Níger", coords: [12, -5] },
+  { name: "Río Zambeze", coords: [-15, 30] },
+  { name: "Desierto del Sáhara", coords: [23, 13] },
+  { name: "Lago Victoria", coords: [-2, 33] },
+  { name: "Madagascar", coords: [-20, 47] }
+];
+
+function haversineDistance(coords1, coords2) {
+  const R = 6371; // km
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(coords2[0] - coords1[0]);
+  const dLon = toRad(coords2[1] - coords1[1]);
+  const lat1 = toRad(coords1[0]);
+  const lat2 = toRad(coords2[0]);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.sin(dLon / 2) * Math.sin(dLon / 2) * Math.cos(lat1) * Math.cos(lat2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+export default function App() {
+  const [current, setCurrent] = useState(
+    accidentData[Math.floor(Math.random() * accidentData.length)]
+  );
+  const [score, setScore] = useState(0);
+  const [maxScore, setMaxScore] = useState(0);
+  const [message, setMessage] = useState("");
+  const [marker, setMarker] = useState(null);
+  const [showCorrect, setShowCorrect] = useState(false);
+  const [history, setHistory] = useState([]);
+
+  function handleMapClick(e) {
+    const { lat, lng } = e.latlng;
+    setMarker([lat, lng]);
+    const dist = haversineDistance([lat, lng], current.coords);
+    let pts = 0;
+    if (dist < 100) pts = 10;
+    else if (dist < 300) pts = 7;
+    else if (dist < 700) pts = 5;
+    else if (dist < 1500) pts = 3;
+    else pts = 1;
+
+    const newScore = score + pts;
+    setScore(newScore);
+    if (newScore > maxScore) setMaxScore(newScore);
+
+    setMessage(
+      `Tu clic está a ${dist.toFixed(0)} km de ${current.name}. +${pts} puntos`
+    );
+    setShowCorrect(true);
+
+    setHistory([...history, { name: current.name, dist: dist.toFixed(0), pts }]);
+  }
+
+  function nextQuestion() {
+    setCurrent(accidentData[Math.floor(Math.random() * accidentData.length)]);
+    setMarker(null);
+    setMessage("");
+    setShowCorrect(false);
+  }
+
+  function resetGame() {
+    setScore(0);
+    setMessage("");
+    setMarker(null);
+    setShowCorrect(false);
+    setHistory([]);
+    setCurrent(accidentData[Math.floor(Math.random() * accidentData.length)]);
+  }
+
+  const icon = new L.Icon({
+    iconUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png",
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34]
+  });
+
+  return (
+    <div className="p-4 h-screen flex flex-col">
+      <h1 className="text-2xl font-bold mb-2">Juego: Localiza Accidentes Geográficos</h1>
+      <p className="mb-1">Puntaje actual: {score}</p>
+      <p className="mb-2">Máxima puntuación: {maxScore}</p>
+      <div className="flex gap-2 mb-2">
+        <button
+          onClick={resetGame}
+          className="px-3 py-1 bg-red-600 text-white rounded"
+        >
+          Reiniciar partida
+        </button>
+      </div>
+      <p className="mb-2 font-semibold">¿Dónde está: {current.name}?</p>
+      {message && <p className="mb-2 text-blue-600">{message}</p>}
+      <div className="flex-1 mb-2">
+        <MapContainer
+          center={[20, 0]}
+          zoom={2}
+          style={{ height: "100%", width: "100%" }}
+          onClick={handleMapClick}
+        >
+          <TileLayer
+            url="https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png"
+            attribution="&copy; <a href='https://opentopomap.org'>OpenTopoMap</a> contributors"
+          />
+          {marker && (
+            <Marker position={marker} icon={icon}>
+              <Popup>Tu selección</Popup>
+            </Marker>
+          )}
+          {showCorrect && (
+            <CircleMarker center={current.coords} radius={10} color="red">
+              <Popup>Ubicación correcta: {current.name}</Popup>
+            </CircleMarker>
+          )}
+        </MapContainer>
+      </div>
+      {showCorrect && (
+        <button
+          onClick={nextQuestion}
+          className="px-4 py-2 bg-green-600 text-white rounded mb-2"
+        >
+          Siguiente
+        </button>
+      )}
+
+      <div className="bg-white rounded p-2 shadow max-h-40 overflow-y-auto">
+        <h2 className="font-semibold mb-1">Historial de intentos</h2>
+        {history.length === 0 && (
+          <p className="text-sm text-slate-500">Aún no hay intentos</p>
+        )}
+        <ul className="text-sm list-disc list-inside">
+          {history.map((h, i) => (
+            <li key={i}>
+              {h.name}: {h.dist} km — {h.pts} pts
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+
